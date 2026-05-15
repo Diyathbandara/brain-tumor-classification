@@ -1,0 +1,35 @@
+experiment_name: efficientnet_b4_aug
+arch: efficientnet_b4
+pretrained: true
+num_classes: 4
+seed: 42
+
+data:
+  dataset: kaggle_4class
+  split_csv: data/splits/split_seed42.csv
+  processed_dir: data/processed
+  batch_size: 64
+  num_workers: 0
+  use_weighted_sampler: true
+
+training:
+  stage1_epochs: 5
+  stage2_epochs: 25
+  total_epochs: 30
+  optimizer: adam
+  stage1_lr: 1.0e-3
+  backbone_lr: 1.0e-4
+  head_lr: 1.0e-3
+  weight_decay: 1.0e-4
+  label_smoothing: 0.1
+  scheduler: cosine_annealing
+  early_stopping_patience: 7
+
+checkpointing:
+  save_dir: ml/checkpoints
+  save_best_only: true
+  monitor: val_f1_macro
+
+logging:
+  tensorboard: true
+  log_dir: runs/efficientnet_b4_aug

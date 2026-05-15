@@ -1,0 +1,636 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Brain Tumour Classification AI</title>
+  <style>
+    /* ── Reset & base ─────────────────────────────────────── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:       #0b0f1a;
+      --surface:  #141929;
+      --card:     #1c2238;
+      --border:   #2a3255;
+      --accent:   #4f8ef7;
+      --accent2:  #7b61ff;
+      --success:  #22c55e;
+      --warning:  #f59e0b;
+      --danger:   #ef4444;
+      --text:     #e2e8f0;
+      --muted:    #8892b0;
+      --radius:   12px;
+      --trans:    0.25s ease;
+    }
+
+    html, body {
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      font-size: 15px;
+      line-height: 1.6;
+    }
+
+    /* ── Layout ───────────────────────────────────────────── */
+    .shell {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 0 2rem;
+      height: 64px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+
+    .logo {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      font-size: 1.1rem;
+      font-weight: 600;
+      color: var(--text);
+      text-decoration: none;
+    }
+
+    .logo-icon {
+      width: 36px;
+      height: 36px;
+      border-radius: 8px;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.2rem;
+    }
+
+    .health-badge {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.35rem 0.9rem;
+      border-radius: 999px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+
+    .health-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--muted);
+      transition: background var(--trans);
+    }
+
+    .health-dot.ok   { background: var(--success); box-shadow: 0 0 6px var(--success); }
+    .health-dot.fail { background: var(--danger);  box-shadow: 0 0 6px var(--danger);  }
+
+    main {
+      flex: 1;
+      max-width: 1100px;
+      margin: 0 auto;
+      width: 100%;
+      padding: 2.5rem 1.5rem 4rem;
+    }
+
+    .hero {
+      text-align: center;
+      margin-bottom: 2.5rem;
+    }
+
+    .hero h1 {
+      font-size: clamp(1.6rem, 4vw, 2.4rem);
+      font-weight: 700;
+      background: linear-gradient(135deg, #e2e8f0 0%, var(--accent) 60%, var(--accent2) 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      margin-bottom: 0.6rem;
+    }
+
+    .hero p {
+      color: var(--muted);
+      max-width: 540px;
+      margin: 0 auto;
+      font-size: 0.95rem;
+    }
+
+    /* ── Two-column grid ───────────────────────────────────── */
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; }
+
+    @media (max-width: 760px) {
+      .grid { grid-template-columns: 1fr; }
+    }
+
+    /* ── Cards ─────────────────────────────────────────────── */
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.5rem;
+    }
+
+    .card-title {
+      font-size: 0.78rem;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 1.1rem;
+    }
+
+    /* ── Drop zone ─────────────────────────────────────────── */
+    .drop-zone {
+      border: 2px dashed var(--border);
+      border-radius: var(--radius);
+      padding: 2.5rem 1rem;
+      text-align: center;
+      cursor: pointer;
+      transition: border-color var(--trans), background var(--trans);
+      position: relative;
+    }
+
+    .drop-zone:hover,
+    .drop-zone.dragover {
+      border-color: var(--accent);
+      background: rgba(79, 142, 247, 0.05);
+    }
+
+    .drop-zone input[type="file"] {
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+      cursor: pointer;
+      width: 100%;
+      height: 100%;
+    }
+
+    .drop-icon {
+      font-size: 2.5rem;
+      margin-bottom: 0.75rem;
+      display: block;
+    }
+
+    .drop-zone p {
+      color: var(--muted);
+      font-size: 0.9rem;
+    }
+
+    .drop-zone strong { color: var(--accent); }
+
+    /* Preview */
+    .preview-wrap {
+      margin-top: 1rem;
+      border-radius: 8px;
+      overflow: hidden;
+      display: none;
+      position: relative;
+    }
+
+    .preview-wrap.show { display: block; }
+
+    .preview-wrap img {
+      width: 100%;
+      height: auto;
+      max-height: 280px;
+      object-fit: contain;
+      background: #000;
+      display: block;
+    }
+
+    .preview-label {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      background: rgba(0,0,0,0.6);
+      font-size: 0.78rem;
+      color: var(--muted);
+      padding: 0.3rem 0.6rem;
+      backdrop-filter: blur(4px);
+    }
+
+    /* ── Button ─────────────────────────────────────────────── */
+    .btn {
+      width: 100%;
+      margin-top: 1rem;
+      padding: 0.75rem 1.5rem;
+      border-radius: 8px;
+      border: none;
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: opacity var(--trans), transform var(--trans);
+    }
+
+    .btn:active { transform: scale(0.98); }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; transform: none; }
+
+    .btn-primary {
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      color: #fff;
+    }
+
+    .btn-secondary {
+      background: var(--surface);
+      color: var(--accent);
+      border: 1px solid var(--border);
+    }
+
+    /* ── Spinner ─────────────────────────────────────────────── */
+    .spinner {
+      display: inline-block;
+      width: 16px;
+      height: 16px;
+      border: 2px solid rgba(255,255,255,0.3);
+      border-top-color: #fff;
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      vertical-align: middle;
+      margin-right: 0.4rem;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ── Results ─────────────────────────────────────────────── */
+    .result-placeholder {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 260px;
+      color: var(--muted);
+      font-size: 0.88rem;
+      gap: 0.5rem;
+    }
+
+    .result-placeholder svg { opacity: 0.25; }
+
+    /* Prediction chip */
+    .prediction-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.5rem 1.1rem;
+      border-radius: 999px;
+      font-size: 1rem;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: capitalize;
+      margin-bottom: 1rem;
+    }
+
+    .prediction-badge.glioma     { background: rgba(239,68,68,0.15);  color: #f87171; border: 1px solid rgba(239,68,68,0.35); }
+    .prediction-badge.meningioma { background: rgba(245,158,11,0.15); color: #fbbf24; border: 1px solid rgba(245,158,11,0.35); }
+    .prediction-badge.pituitary  { background: rgba(79,142,247,0.15); color: #60a5fa; border: 1px solid rgba(79,142,247,0.35); }
+    .prediction-badge.no_tumour  { background: rgba(34,197,94,0.15);  color: #4ade80; border: 1px solid rgba(34,197,94,0.35); }
+
+    .confidence-text {
+      font-size: 2rem;
+      font-weight: 800;
+      margin: 0.2rem 0 1rem;
+      letter-spacing: -0.02em;
+    }
+
+    /* Score bars */
+    .scores { display: flex; flex-direction: column; gap: 0.55rem; }
+
+    .score-row { display: grid; grid-template-columns: 108px 1fr 48px; align-items: center; gap: 0.6rem; }
+
+    .score-label {
+      font-size: 0.82rem;
+      color: var(--muted);
+      text-transform: capitalize;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .score-bar-bg {
+      height: 7px;
+      border-radius: 999px;
+      background: var(--surface);
+      overflow: hidden;
+    }
+
+    .score-bar-fill {
+      height: 100%;
+      border-radius: 999px;
+      background: var(--accent);
+      transition: width 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+      width: 0%;
+    }
+
+    .score-bar-fill.top { background: linear-gradient(90deg, var(--accent), var(--accent2)); }
+
+    .score-pct {
+      font-size: 0.78rem;
+      color: var(--muted);
+      text-align: right;
+    }
+
+    /* Heatmap */
+    .heatmap-wrap {
+      margin-top: 1rem;
+      border-radius: 8px;
+      overflow: hidden;
+      display: none;
+      border: 1px solid var(--border);
+    }
+
+    .heatmap-wrap.show { display: block; }
+
+    .heatmap-wrap img {
+      width: 100%;
+      height: auto;
+      max-height: 280px;
+      object-fit: contain;
+      background: #000;
+      display: block;
+    }
+
+    /* Meta row */
+    .meta-row {
+      display: flex;
+      gap: 0.5rem;
+      flex-wrap: wrap;
+      margin-top: 0.8rem;
+    }
+
+    .meta-chip {
+      font-size: 0.75rem;
+      color: var(--muted);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 0.25rem 0.6rem;
+    }
+
+    /* ── RAG explanation ─────────────────────────────────────── */
+    .explain-section { margin-top: 1.5rem; }
+
+    .explain-body {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 1rem 1.1rem;
+      font-size: 0.88rem;
+      color: var(--text);
+      line-height: 1.75;
+      display: none;
+    }
+
+    .explain-body.show { display: block; }
+
+    .disclaimer {
+      margin-top: 0.75rem;
+      padding: 0.6rem 0.8rem;
+      border-left: 3px solid var(--warning);
+      background: rgba(245,158,11,0.07);
+      border-radius: 0 6px 6px 0;
+      font-size: 0.78rem;
+      color: var(--warning);
+    }
+
+    .sources {
+      margin-top: 0.75rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.35rem;
+    }
+
+    .source-chip {
+      font-size: 0.75rem;
+      color: var(--muted);
+      padding: 0.3rem 0.6rem;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+    }
+
+    /* ── Samples row ─────────────────────────────────────────── */
+    .samples-title {
+      font-size: 0.78rem;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin: 2.5rem 0 1rem;
+    }
+
+    .samples-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 1rem;
+    }
+
+    @media (max-width: 600px) {
+      .samples-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+
+    .sample-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+      cursor: pointer;
+      transition: border-color var(--trans), transform var(--trans);
+    }
+
+    .sample-card:hover {
+      border-color: var(--accent);
+      transform: translateY(-2px);
+    }
+
+    .sample-card img {
+      width: 100%;
+      aspect-ratio: 1;
+      object-fit: cover;
+      display: block;
+      background: #000;
+    }
+
+    .sample-card-label {
+      padding: 0.4rem 0.6rem;
+      font-size: 0.78rem;
+      text-align: center;
+      color: var(--muted);
+      text-transform: capitalize;
+    }
+
+    /* ── Errors ─────────────────────────────────────────────── */
+    .error-box {
+      background: rgba(239,68,68,0.08);
+      border: 1px solid rgba(239,68,68,0.3);
+      border-radius: 8px;
+      padding: 0.75rem 1rem;
+      font-size: 0.85rem;
+      color: #f87171;
+      margin-top: 0.75rem;
+      display: none;
+    }
+
+    .error-box.show { display: block; }
+
+    /* ── Tabs (original / heatmap) ───────────────────────────── */
+    .tabs {
+      display: flex;
+      gap: 0.25rem;
+      margin-bottom: 0.75rem;
+    }
+
+    .tab {
+      padding: 0.3rem 0.8rem;
+      border-radius: 6px;
+      font-size: 0.8rem;
+      font-weight: 500;
+      cursor: pointer;
+      border: 1px solid transparent;
+      color: var(--muted);
+      background: transparent;
+      transition: all var(--trans);
+    }
+
+    .tab.active {
+      background: var(--surface);
+      border-color: var(--border);
+      color: var(--text);
+    }
+
+    footer {
+      text-align: center;
+      padding: 1.5rem;
+      font-size: 0.78rem;
+      color: var(--muted);
+      border-top: 1px solid var(--border);
+    }
+  </style>
+</head>
+<body>
+<div class="shell">
+
+  <!-- ── Header ────────────────────────────────────────────── -->
+  <header>
+    <a class="logo" href="#">
+      <div class="logo-icon">🧠</div>
+      Brain Tumour AI
+    </a>
+    <div class="health-badge">
+      <div class="health-dot" id="healthDot"></div>
+      <span id="healthLabel">Connecting…</span>
+    </div>
+  </header>
+
+  <!-- ── Main ──────────────────────────────────────────────── -->
+  <main>
+    <div class="hero">
+      <h1>Brain Tumour Classification</h1>
+      <p>Upload a brain MRI scan to classify tumour type with deep learning, Grad-CAM visualisation, and AI-generated clinical explanation.</p>
+    </div>
+
+    <div class="grid">
+
+      <!-- Left: Upload -->
+      <div>
+        <div class="card">
+          <p class="card-title">Upload MRI Scan</p>
+
+          <div class="drop-zone" id="dropZone">
+            <input type="file" id="fileInput" accept=".jpg,.jpeg,.png,.dcm" />
+            <span class="drop-icon">🩻</span>
+            <p><strong>Drop your MRI here</strong><br>or click to browse</p>
+            <p style="margin-top:0.4rem; font-size:0.78rem;">JPEG · PNG · DICOM — max 10 MB</p>
+          </div>
+
+          <div class="preview-wrap" id="previewWrap">
+            <img id="previewImg" src="" alt="Preview" />
+            <div class="preview-label" id="previewLabel"></div>
+          </div>
+
+          <div class="error-box" id="uploadError"></div>
+
+          <button class="btn btn-primary" id="classifyBtn" disabled>
+            Classify Image
+          </button>
+        </div>
+
+        <!-- Samples -->
+        <p class="samples-title">Try a sample image</p>
+        <div class="samples-grid" id="samplesGrid">
+          <!-- populated by JS -->
+        </div>
+      </div>
+
+      <!-- Right: Results -->
+      <div>
+        <div class="card">
+          <p class="card-title">Classification Result</p>
+
+          <!-- Placeholder -->
+          <div class="result-placeholder" id="resultPlaceholder">
+            <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2">
+              <circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/>
+            </svg>
+            <span>Upload an MRI scan to see results</span>
+          </div>
+
+          <!-- Result (hidden until we get data) -->
+          <div id="resultPanel" style="display:none">
+            <div class="tabs">
+              <button class="tab active" data-tab="original" id="tabOriginal">Original</button>
+              <button class="tab" data-tab="heatmap" id="tabHeatmap">Grad-CAM</button>
+            </div>
+
+            <div id="imgOriginal" class="preview-wrap show">
+              <img id="resultOriginalImg" src="" alt="Original" />
+            </div>
+
+            <div class="heatmap-wrap" id="heatmapWrap">
+              <img id="heatmapImg" src="" alt="Grad-CAM heatmap" />
+            </div>
+
+            <div style="margin-top:1.1rem">
+              <div id="predictionBadge" class="prediction-badge">–</div>
+              <div class="confidence-text" id="confidenceText">–</div>
+              <div class="scores" id="scoresContainer"></div>
+              <div class="meta-row" id="metaRow"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Explanation section -->
+        <div class="explain-section" id="explainSection" style="display:none">
+          <div class="card">
+            <p class="card-title">Clinical Explanation</p>
+            <button class="btn btn-secondary" id="explainBtn">
+              Generate AI Explanation
+            </button>
+            <div class="explain-body" id="explainBody"></div>
+          </div>
+        </div>
+      </div>
+
+    </div><!-- /grid -->
+  </main>
+
+  <footer>
+    Brain Tumour Classification AI · For research & educational purposes only · Not a medical diagnostic tool
+  </footer>
+
+</div><!-- /shell -->
+
+<script src="simple_ui.js"></script>
+</body>
+</html>
